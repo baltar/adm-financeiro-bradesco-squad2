@@ -1,0 +1,49 @@
+package com.financaslite.model;
+
+import jakarta.persistence.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+@Entity
+@Table(name = "meta_financeira")
+public class MetaFinanceira {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Integer id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "usuario_id", nullable = false)
+    private Usuario usuario;
+
+    @Column(nullable = false, length = 100)
+    private String nome;
+
+    @Column(name = "valor_objetivo", nullable = false, precision = 10, scale = 2)
+    private BigDecimal valorObjetivo;
+
+    @Column(name = "valor_atual", nullable = false, precision = 10, scale = 2)
+    private BigDecimal valorAtual = BigDecimal.ZERO;
+
+    @Column(nullable = false)
+    private LocalDate prazo;
+
+    public Integer getId() { return id; }
+    public void setId(Integer id) { this.id = id; }
+
+    public Usuario getUsuario() { return usuario; }
+    public void setUsuario(Usuario usuario) { this.usuario = usuario; }
+
+    public String getNome() { return nome; }
+    public void setNome(String nome) { this.nome = nome; }
+
+    public BigDecimal getValorObjetivo() { return valorObjetivo; }
+    public void setValorObjetivo(BigDecimal valorObjetivo) { this.valorObjetivo = valorObjetivo; }
+
+    public BigDecimal getValorAtual() { return valorAtual; }
+    public void setValorAtual(BigDecimal valorAtual) { this.valorAtual = valorAtual; }
+
+    public LocalDate getPrazo() { return prazo; }
+    public void setPrazo(LocalDate prazo) { this.prazo = prazo; }
+}

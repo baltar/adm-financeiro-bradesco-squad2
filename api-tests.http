@@ -1,0 +1,79 @@
+### Cliente HTTP do IntelliJ — rode cada requisição com o botão verde ao lado.
+### Usa os dados de exemplo do script SQL (usuário id 1, categorias 1..6).
+
+### Categorias
+GET http://localhost:8080/api/categorias
+
+### Criar usuário (e-mail novo)
+POST http://localhost:8080/api/usuarios
+Content-Type: application/json
+
+{
+  "nome": "Maria Teste",
+  "email": "maria@email.com",
+  "senha": "123456",
+  "rendaMensal": 4000
+}
+
+### Login
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "maria@email.com",
+  "senha": "123456"
+}
+
+### Listar transações do usuário 1 em outubro/2026
+GET http://localhost:8080/api/transacoes?usuarioId=1&dataInicio=2026-10-01&dataFim=2026-10-31
+
+### Lançar despesa de Alimentação (orçamento de 500 já tem 450 gasto -> passa de 80% e gera alerta)
+POST http://localhost:8080/api/transacoes
+Content-Type: application/json
+
+{
+  "usuarioId": 1,
+  "categoriaId": 4,
+  "valor": 20.00,
+  "descricao": "Padaria",
+  "dataTransacao": "2026-10-13"
+}
+
+### Erro de validação (valor negativo) -> 400
+POST http://localhost:8080/api/transacoes
+Content-Type: application/json
+
+{
+  "usuarioId": 1,
+  "categoriaId": 4,
+  "valor": -5,
+  "descricao": "",
+  "dataTransacao": "2026-10-13"
+}
+
+### Orçamentos x gasto
+GET http://localhost:8080/api/orcamentos/utilizacao?usuarioId=1&ano=2026&mes=10
+
+### Alertas não lidos
+GET http://localhost:8080/api/alertas?usuarioId=1&lido=false
+
+### Relatório mensal
+GET http://localhost:8080/api/relatorios/mensal?usuarioId=1&ano=2026&mes=10
+
+### Saúde financeira
+GET http://localhost:8080/api/saude-financeira?usuarioId=1&ano=2026&mes=10
+
+### Metas
+GET http://localhost:8080/api/metas?usuarioId=1
+
+### Registrar progresso na meta 1 (PUT com o corpo completo)
+PUT http://localhost:8080/api/metas/1
+Content-Type: application/json
+
+{
+  "usuarioId": 1,
+  "nome": "Reserva de emergência",
+  "valorObjetivo": 3000.00,
+  "valorAtual": 1000.00,
+  "prazo": "2027-06-30"
+}

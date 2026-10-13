@@ -18,8 +18,8 @@ import java.util.List;
 @Transactional
 public class AlertaService {
 
-    private static final BigDecimal LIMIAR_ATENCAO = new BigDecimal("80");
-    private static final BigDecimal LIMIAR_ESTOURO = new BigDecimal("100");
+    /** 80% do limite: a partir daqui o sistema avisa que o orçamento está perto de acabar. */
+    private static final BigDecimal FATOR_ATENCAO = new BigDecimal("0.80");
 
     private final AlertaRepository repository;
     private final OrcamentoRepository orcamentoRepository;
@@ -48,7 +48,7 @@ public class AlertaService {
 
     public AlertaResponse marcarLido(Integer id) {
         Alerta a = repository.findById(id)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Alerta", id));
+            .orElseThrow(() -> new RecursoNaoEncontradoException("Alerta", id));
         a.setLido(true);
         return AlertaResponse.from(repository.save(a));
     }
@@ -59,18 +59,22 @@ public class AlertaService {
      */
     public void verificarOrcamento(Integer usuarioId, Integer categoriaId, int ano, int mes) {
         orcamentoRepository.findByUsuarioIdAndCategoriaIdAndAnoAndMes(usuarioId, categoriaId, ano, mes)
-                .flatMap(o -> relatorioService.buscarOrcamentoUtilizado(o.getId()))
-                .ifPresent(this::gerarAlertaSeNecessario);
+            .flatMap(o -> relatorioService.buscarOrcamentoUtilizado(o.getId()))
+            .ifPresent(this::gerarAlertaSeNecessario);
     }
 
+    /**
+     * Compara o gasto com o limite em valores reais. O percentual da view vem arredondado
+     * (ex.: 100,02% vira 100,0), o que poderia esconder um estouro de poucos centavos.
+     */
     private void gerarAlertaSeNecessario(OrcamentoUtilizadoResponse o) {
-        if (o.percentualUtilizado() == null) {
+        if (o.gasto() == null || o.limite() == null) {
             return;
         }
         String periodo = String.format("%s (%02d/%d)", o.categoria(), o.mes(), o.ano());
-        if (o.percentualUtilizado().compareTo(LIMIAR_ESTOURO) > 0) {
+        if (o.gasto().compareTo(o.limite()) > 0) {
             criarSeNaoExiste(o.usuarioId(), "O orçamento de " + periodo + " ultrapassou o limite.");
-        } else if (o.percentualUtilizado().compareTo(LIMIAR_ATENCAO) >= 0) {
+        } else if (o.gasto().compareTo(o.limite().multiply(FATOR_ATENCAO)) >= 0) {
             criarSeNaoExiste(o.usuarioId(), "Atenção: o orçamento de " + periodo + " atingiu 80% do limite.");
         }
     }

@@ -6,7 +6,9 @@ import com.financaslite.dto.SaudeFinanceiraResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.financaslite.model.StatusOrcamento;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -67,11 +69,15 @@ public class RelatorioService {
     // ------------------------------------------------------------------
 
     private OrcamentoUtilizadoResponse mapearOrcamento(java.sql.ResultSet rs) throws java.sql.SQLException {
+        BigDecimal limite = rs.getBigDecimal("limite");
+        BigDecimal gasto = rs.getBigDecimal("gasto");
         return new OrcamentoUtilizadoResponse(
-                rs.getInt("orcamento_id"), rs.getInt("usuario_id"), rs.getString("categoria"),
-                rs.getInt("ano"), rs.getInt("mes"),
-                rs.getBigDecimal("limite"), rs.getBigDecimal("gasto"),
-                rs.getBigDecimal("percentual_utilizado"));
+            rs.getInt("orcamento_id"), rs.getInt("usuario_id"), rs.getString("categoria"),
+            rs.getInt("ano"), rs.getInt("mes"),
+            limite, gasto,
+            rs.getBigDecimal("percentual_utilizado"),
+            limite.subtract(gasto),                    // saldo restante (negativo = estourou)
+            StatusOrcamento.de(gasto, limite));
     }
 
     /** Monta "WHERE usuario_id = ? [AND ano = ?] [AND mes = ?] ORDER BY ano DESC, mes DESC" com parâmetros seguros. */

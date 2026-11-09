@@ -34,6 +34,7 @@ public class CategoriaService {
         Categoria c = new Categoria();
         c.setNome(nome);
         c.setTipo(req.tipo());
+        c.setGrupo(req.grupo());
         return CategoriaResponse.from(repository.save(c));
     }
 
@@ -41,6 +42,6 @@ public class CategoriaService {
     @Transactional(readOnly = true)
     public Categoria obter(Integer id) {
         return repository.findById(id)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Categoria", id));
+            .orElseThrow(() -> new RecursoNaoEncontradoException("Categoria", id));
     }
 }

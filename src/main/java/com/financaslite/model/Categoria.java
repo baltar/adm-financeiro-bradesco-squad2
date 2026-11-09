@@ -17,6 +17,9 @@ public class Categoria {
     @Column(nullable = false)
     private TipoCategoria tipo;
 
+    @Enumerated(EnumType.STRING)
+    private GrupoCategoria grupo;
+
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }
 
@@ -25,4 +28,7 @@ public class Categoria {
 
     public TipoCategoria getTipo() { return tipo; }
     public void setTipo(TipoCategoria tipo) { this.tipo = tipo; }
+
+    public GrupoCategoria getGrupo() { return grupo; }
+    public void setGrupo(GrupoCategoria grupo) { this.grupo = grupo; }
 }

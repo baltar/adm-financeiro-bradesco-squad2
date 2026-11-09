@@ -18,5 +18,5 @@ public interface AlertaRepository extends JpaRepository<Alerta, Integer> {
             """)
     List<Alerta> buscar(@Param("usuarioId") Integer usuarioId, @Param("lido") Boolean lido);
 
-    boolean existsByUsuarioIdAndTipoAndMensagem(Integer usuarioId, TipoAlerta tipo, String mensagem);
+    boolean existsByUsuarioIdAndTipoAndReferencia(Integer usuarioId, TipoAlerta tipo, String referencia);
 }

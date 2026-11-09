@@ -1,7 +1,9 @@
 package com.financaslite.controller;
 
+import com.financaslite.dto.ImportacaoRequest;
 import com.financaslite.dto.TransacaoRequest;
 import com.financaslite.dto.TransacaoResponse;
+import com.financaslite.model.TipoCategoria;
 import com.financaslite.service.TransacaoService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -21,14 +23,21 @@ public class TransacaoController {
         this.service = service;
     }
 
-    /** GET /api/transacoes?usuarioId=1&categoriaId=4&dataInicio=2026-10-01&dataFim=2026-10-31 */
+    /**
+     * GET /api/transacoes?usuarioId=1&categoriaId=4&tipo=DESPESA&estabelecimento=shell
+     *                    &recorrente=true&dataInicio=2026-10-01&dataFim=2026-10-31
+     * Só usuarioId é obrigatório.
+     */
     @GetMapping
     public List<TransacaoResponse> listar(
-            @RequestParam Integer usuarioId,
-            @RequestParam(required = false) Integer categoriaId,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim) {
-        return service.listar(usuarioId, categoriaId, dataInicio, dataFim);
+        @RequestParam Integer usuarioId,
+        @RequestParam(required = false) Integer categoriaId,
+        @RequestParam(required = false) TipoCategoria tipo,
+        @RequestParam(required = false) String estabelecimento,
+        @RequestParam(required = false) Boolean recorrente,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim) {
+        return service.listar(usuarioId, categoriaId, tipo, estabelecimento, recorrente, dataInicio, dataFim);
     }
 
     @GetMapping("/{id}")
@@ -40,6 +49,13 @@ public class TransacaoController {
     @ResponseStatus(HttpStatus.CREATED)
     public TransacaoResponse criar(@Valid @RequestBody TransacaoRequest req) {
         return service.criar(req);
+    }
+
+    /** Importação em lote (integração bancária simulada). */
+    @PostMapping("/importacao")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<TransacaoResponse> importar(@Valid @RequestBody ImportacaoRequest req) {
+        return service.importar(req);
     }
 
     @PutMapping("/{id}")

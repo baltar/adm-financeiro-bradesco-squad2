@@ -36,6 +36,13 @@ public class Alerta {
         }
     }
 
+    /** Chave que evita alerta repetido (ex.: ORCAMENTO:1:RISCO). Nula nos alertas manuais. */
+    @Column(length = 120)
+    private String referencia;
+
+    public String getReferencia() { return referencia; }
+    public void setReferencia(String referencia) { this.referencia = referencia; }
+
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }
 

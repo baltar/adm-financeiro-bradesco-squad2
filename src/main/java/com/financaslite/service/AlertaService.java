@@ -5,6 +5,7 @@ import com.financaslite.dto.AlertaResponse;
 import com.financaslite.dto.OrcamentoUtilizadoResponse;
 import com.financaslite.exception.RecursoNaoEncontradoException;
 import com.financaslite.model.Alerta;
+import com.financaslite.model.StatusOrcamento;
 import com.financaslite.model.TipoAlerta;
 import com.financaslite.repository.AlertaRepository;
 import com.financaslite.repository.OrcamentoRepository;
@@ -12,14 +13,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 @Service
 @Transactional
 public class AlertaService {
-
-    /** 80% do limite: a partir daqui o sistema avisa que o orçamento está perto de acabar. */
-    private static final BigDecimal FATOR_ATENCAO = new BigDecimal("0.80");
 
     private final AlertaRepository repository;
     private final OrcamentoRepository orcamentoRepository;
@@ -43,7 +42,7 @@ public class AlertaService {
     }
 
     public AlertaResponse criar(AlertaRequest req) {
-        return AlertaResponse.from(salvar(req.usuarioId(), req.tipo(), req.mensagem().trim()));
+        return AlertaResponse.from(salvar(req.usuarioId(), req.tipo(), req.mensagem().trim(), null));
     }
 
     public AlertaResponse marcarLido(Integer id) {
@@ -55,7 +54,7 @@ public class AlertaService {
 
     /**
      * Regra de negócio (sem IA): depois de lançar uma despesa, confere o orçamento da categoria no mês.
-     * Gera alerta ao chegar em 80% e outro ao passar de 100% do limite (cada um só uma vez).
+     * Gera um alerta ao entrar em cada faixa (Atenção, Risco, Estourado), uma vez por faixa.
      */
     public void verificarOrcamento(Integer usuarioId, Integer categoriaId, int ano, int mes) {
         orcamentoRepository.findByUsuarioIdAndCategoriaIdAndAnoAndMes(usuarioId, categoriaId, ano, mes)
@@ -63,33 +62,40 @@ public class AlertaService {
             .ifPresent(this::gerarAlertaSeNecessario);
     }
 
-    /**
-     * Compara o gasto com o limite em valores reais. O percentual da view vem arredondado
-     * (ex.: 100,02% vira 100,0), o que poderia esconder um estouro de poucos centavos.
-     */
     private void gerarAlertaSeNecessario(OrcamentoUtilizadoResponse o) {
-        if (o.gasto() == null || o.limite() == null) {
+        StatusOrcamento status = o.status();
+        if (status == StatusOrcamento.NORMAL) {
             return;
         }
         String periodo = String.format("%s (%02d/%d)", o.categoria(), o.mes(), o.ano());
-        if (o.gasto().compareTo(o.limite()) > 0) {
-            criarSeNaoExiste(o.usuarioId(), "O orçamento de " + periodo + " ultrapassou o limite.");
-        } else if (o.gasto().compareTo(o.limite().multiply(FATOR_ATENCAO)) >= 0) {
-            criarSeNaoExiste(o.usuarioId(), "Atenção: o orçamento de " + periodo + " atingiu 80% do limite.");
+        String percentual = o.percentualUtilizado() == null
+            ? "?" : o.percentualUtilizado().setScale(0, RoundingMode.HALF_UP) + "%";
+
+        String mensagem = switch (status) {
+            case ATENCAO -> "Atenção: você já utilizou " + percentual + " do orçamento de " + periodo + ".";
+            case RISCO -> "Risco: você já utilizou " + percentual + " do orçamento de " + periodo
+                + ". Restam R$ " + formatar(o.saldoRestante()) + ".";
+            case ESTOURADO -> "Seu gasto com " + periodo + " ultrapassou o limite em R$ "
+                + formatar(o.saldoRestante().negate()) + ".";
+            default -> null;
+        };
+
+        String referencia = "ORCAMENTO:" + o.orcamentoId() + ":" + status;
+        if (!repository.existsByUsuarioIdAndTipoAndReferencia(o.usuarioId(), TipoAlerta.ORCAMENTO, referencia)) {
+            salvar(o.usuarioId(), TipoAlerta.ORCAMENTO, mensagem, referencia);
         }
     }
 
-    private void criarSeNaoExiste(Integer usuarioId, String mensagem) {
-        if (!repository.existsByUsuarioIdAndTipoAndMensagem(usuarioId, TipoAlerta.ORCAMENTO, mensagem)) {
-            salvar(usuarioId, TipoAlerta.ORCAMENTO, mensagem);
-        }
+    private String formatar(BigDecimal valor) {
+        return valor.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
-    private Alerta salvar(Integer usuarioId, TipoAlerta tipo, String mensagem) {
+    private Alerta salvar(Integer usuarioId, TipoAlerta tipo, String mensagem, String referencia) {
         Alerta a = new Alerta();
         a.setUsuario(usuarioService.obter(usuarioId));
         a.setTipo(tipo);
         a.setMensagem(mensagem);
+        a.setReferencia(referencia);
         return repository.save(a);
     }
 }

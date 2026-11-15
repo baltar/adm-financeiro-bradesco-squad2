@@ -1,6 +1,7 @@
 package com.financaslite.controller;
 
 import com.financaslite.dto.LoginRequest;
+import com.financaslite.dto.UsuarioAtualizacaoRequest;
 import com.financaslite.dto.UsuarioRequest;
 import com.financaslite.dto.UsuarioResponse;
 import com.financaslite.service.UsuarioService;
@@ -27,6 +28,24 @@ public class UsuarioController {
     @GetMapping("/usuarios/{id}")
     public UsuarioResponse buscar(@PathVariable Integer id) {
         return service.buscar(id);
+    }
+
+    @PutMapping("/usuarios/{id}")
+    public UsuarioResponse atualizar(@PathVariable Integer id, @Valid @RequestBody UsuarioAtualizacaoRequest req) {
+        return service.atualizar(id, req);
+    }
+
+    @DeleteMapping("/usuarios/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluir(@PathVariable Integer id) {
+        service.excluir(id);
+    }
+
+    /** Apaga transações, orçamentos, metas, alertas e relatórios do usuário; a conta continua. */
+    @DeleteMapping("/usuarios/{id}/dados")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void apagarDados(@PathVariable Integer id) {
+        service.apagarDados(id);
     }
 
     @PostMapping("/auth/login")

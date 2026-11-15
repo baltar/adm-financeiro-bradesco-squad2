@@ -1,3 +1,4 @@
+import { fromInputDate } from "../utilitarios/datas"
 import type { Transaction } from "../tipos"
 import { categoryIcons, incomeCategory } from "../dados/categorias"
 import { categoriasApi, transacoesApi } from "./apiFinancas"
@@ -68,8 +69,8 @@ const paraFront = (t: Transacao): Transaction => {
     id: t.id,
     title: t.descricao,
     category,
-    date: t.dataTransacao,
-    amount: t.valor,
+        date: fromInputDate(normalizarData(t.dataTransacao)),
+            amount: receita ? t.valor : -t.valor,
     type: receita ? "income" : "expense",
     icon: categoryIcons[category] ?? "wallet",
     establishment: t.estabelecimento ?? undefined,

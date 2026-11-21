@@ -1,3 +1,4 @@
+
 package com.financaslite.model;
 
 import jakarta.persistence.*;
@@ -25,6 +26,12 @@ public class Usuario {
     @Column(name = "renda_mensal", nullable = false, precision = 10, scale = 2)
     private BigDecimal rendaMensal = BigDecimal.ZERO;
 
+    @Column(name = "receitas_recorrentes", nullable = false, precision = 10, scale = 2)
+    private BigDecimal receitasRecorrentes = BigDecimal.ZERO;
+
+    @Column(name = "receitas_variaveis", nullable = false, precision = 10, scale = 2)
+    private BigDecimal receitasVariaveis = BigDecimal.ZERO;
+
     @Column(name = "criado_em", nullable = false, updatable = false)
     private LocalDateTime criadoEm;
 
@@ -49,6 +56,16 @@ public class Usuario {
 
     public BigDecimal getRendaMensal() { return rendaMensal; }
     public void setRendaMensal(BigDecimal rendaMensal) { this.rendaMensal = rendaMensal; }
+
+    public BigDecimal getReceitasRecorrentes() { return receitasRecorrentes; }
+    public void setReceitasRecorrentes(BigDecimal receitasRecorrentes) {
+        this.receitasRecorrentes = receitasRecorrentes;
+    }
+
+    public BigDecimal getReceitasVariaveis() { return receitasVariaveis; }
+    public void setReceitasVariaveis(BigDecimal receitasVariaveis) {
+        this.receitasVariaveis = receitasVariaveis;
+    }
 
     public LocalDateTime getCriadoEm() { return criadoEm; }
     public void setCriadoEm(LocalDateTime criadoEm) { this.criadoEm = criadoEm; }

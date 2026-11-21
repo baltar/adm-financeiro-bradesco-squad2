@@ -1,3 +1,4 @@
+
 package com.financaslite.service;
 
 import com.financaslite.dto.LoginRequest;
@@ -28,7 +29,11 @@ public class UsuarioService {
     private final PasswordEncoder passwordEncoder;
     private final JdbcTemplate jdbc;
 
-    public UsuarioService(UsuarioRepository repository, PasswordEncoder passwordEncoder, JdbcTemplate jdbc) {
+    public UsuarioService(
+        UsuarioRepository repository,
+        PasswordEncoder passwordEncoder,
+        JdbcTemplate jdbc
+    ) {
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
         this.jdbc = jdbc;
@@ -36,14 +41,17 @@ public class UsuarioService {
 
     public UsuarioResponse criar(UsuarioRequest req) {
         String email = req.email().trim().toLowerCase();
+
         if (repository.existsByEmail(email)) {
             throw new ConflitoException("Já existe um usuário com o e-mail " + email);
         }
+
         Usuario u = new Usuario();
         u.setNome(req.nome().trim());
         u.setEmail(email);
         u.setSenhaHash(passwordEncoder.encode(req.senha()));
         u.setRendaMensal(req.rendaMensal());
+
         return UsuarioResponse.from(repository.save(u));
     }
 
@@ -52,11 +60,21 @@ public class UsuarioService {
         return UsuarioResponse.from(obter(id));
     }
 
-    /** Atualiza o nome e a renda mensal (salário líquido). O e-mail e a senha não mudam por aqui. */
+    /** Atualiza o nome, a renda mensal e as demais receitas do usuário. */
     public UsuarioResponse atualizar(Integer id, UsuarioAtualizacaoRequest req) {
         Usuario u = obter(id);
+
         u.setNome(req.nome().trim());
         u.setRendaMensal(req.rendaMensal());
+
+        if (req.receitasRecorrentes() != null) {
+            u.setReceitasRecorrentes(req.receitasRecorrentes());
+        }
+
+        if (req.receitasVariaveis() != null) {
+            u.setReceitasVariaveis(req.receitasVariaveis());
+        }
+
         return UsuarioResponse.from(repository.save(u));
     }
 
@@ -68,6 +86,7 @@ public class UsuarioService {
     /** Apaga todos os dados financeiros do usuário (físico) e mantém a conta. */
     public void apagarDados(Integer id) {
         obter(id);
+
         for (String tabela : TABELAS_DO_USUARIO) {
             jdbc.update("DELETE FROM " + tabela + " WHERE usuario_id = ?", id);
         }
@@ -78,9 +97,11 @@ public class UsuarioService {
     public UsuarioResponse login(LoginRequest req) {
         Usuario u = repository.findByEmail(req.email().trim().toLowerCase())
             .orElseThrow(() -> new NaoAutorizadoException("E-mail ou senha inválidos"));
+
         if (!passwordEncoder.matches(req.senha(), u.getSenhaHash())) {
             throw new NaoAutorizadoException("E-mail ou senha inválidos");
         }
+
         return UsuarioResponse.from(u);
     }
 

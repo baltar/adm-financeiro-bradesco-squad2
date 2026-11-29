@@ -33,7 +33,7 @@ public class RelatorioMensal {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal saldo;
 
-    @Column(name = "gerado_em", nullable = false, updatable = false)
+    @Column(name = "gerado_em", nullable = false)
     private LocalDateTime geradoEm;
 
     @PrePersist

@@ -54,24 +54,39 @@ public class PlanejamentoService {
     }
 
     /**
-     * Investimento mínimo = 20% da renda. Reserva ideal = 6 x média mensal de despesas.
-     * Patrimônio = soma das despesas em categorias do grupo INVESTIMENTO.
+     * Investimento mínimo = 20% da renda. Reserva ideal = 6 x média mensal das
+     * despesas de consumo, excluindo Investimentos e Bens. Patrimônio registrado
+     * soma aplicações financeiras e aquisições de bens, sem tratá-los como reserva.
      */
     public InvestimentoResponse investimentos(Integer usuarioId) {
         BigDecimal salario = usuarioService.obter(usuarioId).getRendaMensal();
         BigDecimal investimentoMensal = salario.multiply(BigDecimal.valueOf(PERC_INVESTIMENTOS))
             .divide(CEM, 2, RoundingMode.HALF_UP);
 
+        // A reserva considera somente despesas de consumo. Aplicações financeiras e
+        // aquisições de bens não aumentam o custo de vida usado como referência.
         BigDecimal despesaMedia = jdbc.queryForObject(
-            "SELECT COALESCE(AVG(total_despesas), 0) FROM vw_relatorio_mensal WHERE usuario_id = ?",
-            BigDecimal.class, usuarioId).setScale(2, RoundingMode.HALF_UP);
+            "SELECT COALESCE(AVG(COALESCE(m.total_despesas, 0)), 0) FROM ("
+                + "SELECT DISTINCT YEAR(data_transacao) AS ano, MONTH(data_transacao) AS mes "
+                + "FROM transacao WHERE usuario_id = ? AND excluida_em IS NULL"
+                + ") meses LEFT JOIN ("
+                + "SELECT YEAR(t.data_transacao) AS ano, MONTH(t.data_transacao) AS mes, "
+                + "SUM(t.valor) AS total_despesas "
+                + "FROM transacao t LEFT JOIN categoria c ON c.id = t.categoria_id "
+                + "WHERE t.usuario_id = ? AND t.tipo = 'DESPESA' AND t.excluida_em IS NULL "
+                + "AND COALESCE(LOWER(TRIM(c.nome)), '') NOT IN ('investimentos', 'bens') "
+                + "GROUP BY YEAR(t.data_transacao), MONTH(t.data_transacao)"
+                + ") m ON m.ano = meses.ano AND m.mes = meses.mes",
+            BigDecimal.class, usuarioId, usuarioId).setScale(2, RoundingMode.HALF_UP);
         BigDecimal reserva = despesaMedia.multiply(BigDecimal.valueOf(MESES_RESERVA));
 
         List<InvestimentoResponse.PatrimonioMes> evolucao = evolucaoPatrimonio(usuarioId);
         BigDecimal patrimonio = evolucao.isEmpty()
             ? BigDecimal.ZERO : evolucao.get(evolucao.size() - 1).acumulado();
 
-        BigDecimal falta = reserva.subtract(patrimonio).max(BigDecimal.ZERO);
+        // Patrimônio registrado não é automaticamente reserva de emergência:
+        // bens podem não ter liquidez e investimentos podem ter risco/prazo de resgate.
+        BigDecimal falta = reserva;
         Integer meses = investimentoMensal.signum() > 0
             ? falta.divide(investimentoMensal, 0, RoundingMode.CEILING).intValue() : null;
 
@@ -87,25 +102,28 @@ public class PlanejamentoService {
 
     // ------------------------------------------------------------------
 
-    private record Mensal(int ano, int mes, BigDecimal valor) {
+    private record Mensal(int ano, int mes, BigDecimal investido, BigDecimal bens) {
     }
 
     private List<InvestimentoResponse.PatrimonioMes> evolucaoPatrimonio(Integer usuarioId) {
         List<Mensal> mensais = jdbc.query(
-            "SELECT YEAR(t.data_transacao), MONTH(t.data_transacao), SUM(t.valor) "
+            "SELECT YEAR(t.data_transacao), MONTH(t.data_transacao), "
+                + "SUM(CASE WHEN LOWER(TRIM(c.nome)) = 'investimentos' THEN t.valor ELSE 0 END), "
+                + "SUM(CASE WHEN LOWER(TRIM(c.nome)) = 'bens' THEN t.valor ELSE 0 END) "
                 + "FROM transacao t JOIN categoria c ON c.id = t.categoria_id "
                 + "WHERE t.usuario_id = ? AND t.tipo = 'DESPESA' AND t.excluida_em IS NULL "
-                + "AND c.grupo = 'INVESTIMENTO' "
+                + "AND LOWER(TRIM(c.nome)) IN ('investimentos', 'bens') "
                 + "GROUP BY YEAR(t.data_transacao), MONTH(t.data_transacao) "
                 + "ORDER BY YEAR(t.data_transacao), MONTH(t.data_transacao)",
-            (rs, i) -> new Mensal(rs.getInt(1), rs.getInt(2), rs.getBigDecimal(3)),
+            (rs, i) -> new Mensal(rs.getInt(1), rs.getInt(2), rs.getBigDecimal(3), rs.getBigDecimal(4)),
             usuarioId);
 
         List<InvestimentoResponse.PatrimonioMes> evolucao = new ArrayList<>();
         BigDecimal acumulado = BigDecimal.ZERO;
         for (Mensal m : mensais) {
-            acumulado = acumulado.add(m.valor());
-            evolucao.add(new InvestimentoResponse.PatrimonioMes(m.ano(), m.mes(), m.valor(), acumulado));
+            acumulado = acumulado.add(m.investido()).add(m.bens());
+            evolucao.add(new InvestimentoResponse.PatrimonioMes(
+                m.ano(), m.mes(), m.investido(), m.bens(), acumulado));
         }
         return evolucao;
     }

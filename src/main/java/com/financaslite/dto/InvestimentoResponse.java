@@ -15,7 +15,13 @@ public record InvestimentoResponse(
     List<PatrimonioMes> evolucaoPatrimonio,
     List<MetaSugerida> metasSugeridas
 ) {
-    public record PatrimonioMes(Integer ano, Integer mes, BigDecimal investido, BigDecimal acumulado) {
+    public record PatrimonioMes(
+        Integer ano,
+        Integer mes,
+        BigDecimal investido,
+        BigDecimal bens,
+        BigDecimal acumulado
+    ) {
     }
 
     public record MetaSugerida(String nome, BigDecimal valorObjetivo, BigDecimal valorMensal, Integer meses) {

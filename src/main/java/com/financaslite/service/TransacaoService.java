@@ -87,8 +87,10 @@ public class TransacaoService {
     // ------------------------------------------------------------------
 
     private Transacao obter(Integer id) {
-        return repository.findByIdAndExcluidaEmIsNull(id)
+        Transacao transacao = repository.findByIdAndExcluidaEmIsNull(id)
             .orElseThrow(() -> new RecursoNaoEncontradoException("Transação", id));
+        usuarioService.obter(transacao.getUsuario().getId());
+        return transacao;
     }
 
     private void preencher(Transacao t, TransacaoRequest req) {
@@ -118,6 +120,8 @@ public class TransacaoService {
         t.setDataTransacao(req.dataTransacao());
         t.setEstabelecimento(estabelecimento);
         t.setRecorrente(Boolean.TRUE.equals(req.recorrente()));
+        t.setPeriodicidadeRecorrencia(Boolean.TRUE.equals(req.recorrente())
+            ? req.periodicidadeRecorrencia() : null);
     }
 
     /** Despesa nova/alterada pode mudar a faixa do orçamento da categoria naquele mês. */

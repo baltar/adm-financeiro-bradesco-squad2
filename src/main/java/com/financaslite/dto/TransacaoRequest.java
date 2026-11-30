@@ -32,6 +32,8 @@ public record TransacaoRequest(
     String estabelecimento,
 
     /** Opcional: se vier vazio, assume false. */
-    Boolean recorrente
+    Boolean recorrente,
+
+    com.financaslite.model.PeriodicidadeRecorrencia periodicidadeRecorrencia
 ) {
 }

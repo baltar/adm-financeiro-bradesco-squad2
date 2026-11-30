@@ -1,3 +1,4 @@
+
 -- =====================================================================
 -- Finanças Lite - banco de dados (MySQL / MariaDB)
 -- 8 tabelas + 4 views
@@ -10,12 +11,14 @@ USE financas_lite;
 -- Usuários
 -- ---------------------------------------------------------------------
 CREATE TABLE usuario (
-    id           INT AUTO_INCREMENT PRIMARY KEY,
-    nome         VARCHAR(100) NOT NULL,
-    email        VARCHAR(120) NOT NULL UNIQUE,
-    senha_hash   VARCHAR(255) NOT NULL,
-    renda_mensal DECIMAL(10,2) NOT NULL DEFAULT 0,
-    criado_em    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    id                    INT AUTO_INCREMENT PRIMARY KEY,
+    nome                  VARCHAR(100) NOT NULL,
+    email                 VARCHAR(120) NOT NULL UNIQUE,
+    senha_hash            VARCHAR(255) NOT NULL,
+    renda_mensal          DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    receitas_recorrentes  DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    receitas_variaveis    DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    criado_em             DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -65,7 +68,7 @@ CREATE TABLE orcamento (
     mes          TINYINT NOT NULL,
     limite       DECIMAL(10,2) NOT NULL,
     UNIQUE (usuario_id, categoria_id, ano, mes),
-    FOREIGN KEY (usuario_id)   REFERENCES usuario(id)   ON DELETE CASCADE,
+    FOREIGN KEY (usuario_id)   REFERENCES usuario(id) ON DELETE CASCADE,
     FOREIGN KEY (categoria_id) REFERENCES categoria(id)
 ) ENGINE=InnoDB;
 
@@ -193,8 +196,23 @@ INSERT INTO estabelecimento_categoria (palavra_chave, categoria_id) VALUES
 ('farmacia', 7), ('drogaria', 7), ('hospital', 7),
 ('cinema', 6), ('escola', 8), ('faculdade', 8);
 
-INSERT INTO usuario (nome, email, senha_hash, renda_mensal)
-VALUES ('Ana Teste', 'ana@email.com', 'hash_fake', 5000);
+-- Os novos campos de receitas recebem 0.00 como valor inicial
+INSERT INTO usuario (
+    nome,
+    email,
+    senha_hash,
+    renda_mensal,
+    receitas_recorrentes,
+    receitas_variaveis
+)
+VALUES (
+    'Ana Teste',
+    'ana@email.com',
+    'hash_fake',
+    5000.00,
+    0.00,
+    0.00
+);
 
 INSERT INTO transacao (usuario_id, categoria_id, tipo, valor, descricao, data_transacao, estabelecimento, recorrente) VALUES
 (1, 1, 'RECEITA', 5000.00, 'Salário de outubro', '2026-10-05', 'Empresa XYZ',             TRUE),
@@ -213,4 +231,3 @@ INSERT INTO alerta (usuario_id, tipo, mensagem) VALUES
 (1, 'ORCAMENTO', 'Você já usou 90% do orçamento de Alimentação em outubro.'),
 (1, 'GASTO',     'Moradia representa 30% da sua renda neste mês.'),
 (1, 'ECONOMIA',  'Parabéns! Você poupou 54% da sua receita em outubro.');
-

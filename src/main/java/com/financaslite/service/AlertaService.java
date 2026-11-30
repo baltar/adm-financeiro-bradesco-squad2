@@ -48,6 +48,7 @@ public class AlertaService {
     public AlertaResponse marcarLido(Integer id) {
         Alerta a = repository.findById(id)
             .orElseThrow(() -> new RecursoNaoEncontradoException("Alerta", id));
+        usuarioService.obter(a.getUsuario().getId());
         a.setLido(true);
         return AlertaResponse.from(repository.save(a));
     }

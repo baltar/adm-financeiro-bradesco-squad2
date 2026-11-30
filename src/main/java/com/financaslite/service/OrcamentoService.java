@@ -42,6 +42,7 @@ public class OrcamentoService {
     }
 
     public OrcamentoResponse criar(OrcamentoRequest req) {
+        usuarioService.obter(req.usuarioId());
         if (repository.existsByUsuarioIdAndCategoriaIdAndAnoAndMes(
                 req.usuarioId(), req.categoriaId(), req.ano(), req.mes())) {
             throw new ConflitoException("Já existe um orçamento para essa categoria nesse mês");
@@ -53,6 +54,7 @@ public class OrcamentoService {
 
     public OrcamentoResponse atualizar(Integer id, OrcamentoRequest req) {
         Orcamento o = obter(id);
+        usuarioService.obter(req.usuarioId());
         boolean mudouChave = !o.getUsuario().getId().equals(req.usuarioId())
                 || !o.getCategoria().getId().equals(req.categoriaId())
                 || !o.getAno().equals(req.ano())
@@ -72,8 +74,10 @@ public class OrcamentoService {
     // ------------------------------------------------------------------
 
     private Orcamento obter(Integer id) {
-        return repository.findById(id)
+        Orcamento orcamento = repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Orçamento", id));
+        usuarioService.obter(orcamento.getUsuario().getId());
+        return orcamento;
     }
 
     private void preencher(Orcamento o, OrcamentoRequest req) {

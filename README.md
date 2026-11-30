@@ -1,193 +1,107 @@
-# Finanças Lite — API (Java + Spring Boot)
+# Saldo Mais — API
 
-Sistema de Gestão Financeira Pessoal (Squad 2 — TakeOff). API REST em Spring Boot sobre o banco `financas_lite`
-(8 tabelas + 4 views, MySQL/MariaDB).
+API REST do sistema de gestão financeira pessoal, construída com Java 17, Spring Boot 3.3.5, Spring Data JPA e MySQL/MariaDB.
 
-## Como rodar no IntelliJ
+## Requisitos
 
-1. **Banco**: ligue o MySQL/MariaDB (XAMPP) e rode o script `database/financas_lite.sql` no DBeaver
-   (use **Alt+X** para executar o script inteiro). O script **apaga e recria** o banco `financas_lite`.
-2. **Abrir o projeto**: `File > Open` e escolha a pasta do projeto (onde está o `pom.xml`).
-   Aguarde o IntelliJ importar o Maven. JDK 17 ou superior.
-3. **Senha do banco**: em `src/main/resources/application.properties` o padrão é usuário `root` e senha vazia (XAMPP).
-   Se for diferente, defina as variáveis de ambiente `DB_USER` / `DB_PASSWORD`
-   (`Run > Edit Configurations > Environment variables`). Para o banco na nuvem, defina também `DB_URL`
-   (ex.: `jdbc:mysql://HOST:3306/financas_lite`).
-4. **Rodar**: abra `FinancasLiteApplication` e clique em Run. A API sobe em `http://localhost:8080`.
-5. **Testar**: Postman, Swagger em `http://localhost:8080/swagger-ui.html` (abrir no navegador)
-   ou o arquivo `api-tests.http` (cliente HTTP do IntelliJ).
+- Java 17+
+- Maven 3.8+
+- MySQL 8+ ou MariaDB compatível
+- Banco `financas_lite` já criado com o schema do projeto
 
-> O Hibernate não cria nem altera tabelas (`ddl-auto=none`): sempre que o `financas_lite.sql` mudar,
-> todos precisam rodar o script de novo.
+**Atenção:** não execute `database/financas_lite.sql` sobre um banco com dados existentes. Esse arquivo recria o banco. Para atualizar uma instalação existente, use somente as migrações incrementais em `database/migrations`.
 
-## Estrutura
+## Configuração
 
-```
-src/main/java/com/financaslite/
-  config/       CORS e BCrypt
-  model/        entidades JPA (1 por tabela) + enums
-  repository/   Spring Data JPA
-  service/      regras de negócio (RelatorioService lê as views via JdbcTemplate)
-  controller/   endpoints REST
-  dto/          requests (com validação) e responses
-  exception/    tratamento centralizado de erros (GlobalExceptionHandler)
-database/       script SQL do banco
+Configure as variáveis de ambiente:
+
+| Variável | Obrigatória | Descrição |
+|---|---:|---|
+| `DB_URL` | Sim em produção | JDBC URL do MySQL |
+| `DB_USER` | Sim em produção | Usuário do banco |
+| `DB_PASSWORD` | Sim em produção | Senha do banco |
+| `JWT_SECRET` | Sim | Chave Base64 aleatória com pelo menos 32 bytes |
+| `JWT_EXPIRATION_MS` | Não | Validade do token em milissegundos (padrão: 86400000) |
+| `CORS_ALLOWED_ORIGINS` | Não | Origens separadas por vírgula (padrão: localhost:5173 e localhost:3000) |
+
+Gere um segredo JWT no PowerShell:
+
+```powershell
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 ```
 
-## Banco de dados
+Configure o resultado como `JWT_SECRET` no ambiente do backend. Não publique esse segredo no Git, no frontend ou em arquivos versionados.
 
-| Tabela | Para que serve |
-|---|---|
-| `usuario` | usuários (senha guardada com BCrypt) |
-| `categoria` | categorias de receita e despesa, com `grupo` (NECESSIDADE, DESEJO, INVESTIMENTO) |
-| `estabelecimento_categoria` | palavra-chave de estabelecimento → categoria sugerida |
-| `transacao` | receitas e despesas (tipo, estabelecimento, recorrência, exclusão lógica) |
-| `orcamento` | limite mensal por categoria |
-| `meta_financeira` | metas com valor objetivo, valor acumulado e prazo |
-| `alerta` | alertas do usuário (`referencia` evita alertas repetidos) |
-| `relatorio_mensal` | histórico de relatórios (tabela criada, **ainda sem código**) |
+Exemplo local (PowerShell):
 
-Views (somente leitura, calculadas na hora, ignoram transações excluídas):
-`vw_relatorio_mensal`, `vw_orcamento_utilizado`, `vw_saude_financeira` e `vw_gasto_categoria_mes`
-(esta última ainda não é usada pela API).
-
-O script traz 14 categorias padrão: Salário, Freelance, Moradia, Alimentação, Transporte, Lazer, Saúde, Educação,
-Compras, Investimentos, Assinaturas, Impostos, Contas e Serviços e Outros. Traz também palavras-chave de exemplo
-(McDonald's, Shell, Netflix, farmácia etc.) e dados de teste do usuário 1 (Ana).
-
-## Endpoints
-
-### Usuários
-
-| Método | Endpoint | O que faz |
-|---|---|---|
-| POST | /api/usuarios | cria usuário (senha vira hash BCrypt) |
-| GET | /api/usuarios/{id} | busca usuário |
-| POST | /api/auth/login | confere e-mail/senha (ainda sem token JWT) |
-
-### Categorias
-
-| Método | Endpoint | O que faz |
-|---|---|---|
-| GET | /api/categorias | lista categorias |
-| GET | /api/categorias/sugestao?estabelecimento= | sugere a categoria pelo estabelecimento (204 se não houver) |
-| POST | /api/categorias | cria categoria (`nome`, `tipo`, `grupo` opcional) |
-
-### Transações
-
-| Método | Endpoint | O que faz |
-|---|---|---|
-| GET | /api/transacoes?usuarioId=&categoriaId=&tipo=&estabelecimento=&recorrente=&dataInicio=&dataFim= | lista com filtros opcionais (só `usuarioId` é obrigatório) |
-| GET | /api/transacoes/{id} | busca uma transação |
-| POST | /api/transacoes | lança transação |
-| POST | /api/transacoes/importacao | importa um lote de até 500 transações (integração bancária simulada) |
-| PUT | /api/transacoes/{id} | edita |
-| DELETE | /api/transacoes/{id} | exclui (exclusão lógica) |
-
-Corpo de `POST` e `PUT` de transação:
-
-```json
-{
-  "usuarioId": 1,
-  "categoriaId": 4,
-  "tipo": "DESPESA",
-  "valor": 20.00,
-  "descricao": "Lanche",
-  "dataTransacao": "2026-10-15",
-  "estabelecimento": "McDonald's",
-  "recorrente": false
-}
+```powershell
+$env:DB_URL="jdbc:mysql://localhost:3306/financas_lite?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Fortaleza"
+$env:DB_USER="root"
+$env:DB_PASSWORD=""
+$env:JWT_SECRET="<segredo-base64-gerado>"
+$env:CORS_ALLOWED_ORIGINS="http://localhost:5173,http://localhost:3000"
 ```
 
-Obrigatórios: `usuarioId`, `tipo`, `valor`, `descricao`, `dataTransacao`.
-Opcionais: `categoriaId`, `estabelecimento`, `recorrente`.
+## Migração do banco
 
-### Orçamentos
+Antes de usar o campo de periodicidade e o grupo `BEM`, execute uma única vez:
 
-| Método | Endpoint | O que faz |
-|---|---|---|
-| GET | /api/orcamentos?usuarioId=&ano=&mes= | lista os limites |
-| GET | /api/orcamentos/utilizacao?usuarioId=&ano=&mes= | gasto x limite, `saldoRestante` e `status` (view `vw_orcamento_utilizado`) |
-| GET | /api/orcamentos/{id} | busca um orçamento |
-| POST | /api/orcamentos | cria limite |
-| PUT | /api/orcamentos/{id} | edita |
-| DELETE | /api/orcamentos/{id} | apaga |
+```sql
+SOURCE database/migrations/V2__recorrencia_e_grupo_bem.sql;
+```
 
-### Metas
+A migração adiciona a coluna `transacao.periodicidade_recorrencia` e inclui `BEM` no enum da coluna `categoria.grupo`. Não apaga registros.
 
-| Método | Endpoint | O que faz |
-|---|---|---|
-| GET | /api/metas?usuarioId= | lista metas |
-| GET | /api/metas/{id} | busca uma meta |
-| POST | /api/metas | cria meta |
-| PUT | /api/metas/{id} | edita (também registra progresso, com o corpo completo) |
-| DELETE | /api/metas/{id} | apaga |
+## Executar
 
-### Alertas
+```powershell
+mvn spring-boot:run
+```
 
-| Método | Endpoint | O que faz |
-|---|---|---|
-| GET | /api/alertas?usuarioId=&lido= | lista alertas (mais novos primeiro) |
-| POST | /api/alertas | cria alerta manual (`tipo`: ORCAMENTO, GASTO ou ECONOMIA) |
-| PUT | /api/alertas/{id}/lido | marca como lido |
+A API inicia em `http://localhost:8080`. Swagger: `http://localhost:8080/swagger-ui.html`.
 
-### Relatórios
+## Autenticação
 
-| Método | Endpoint | O que faz |
-|---|---|---|
-| GET | /api/relatorios/mensal?usuarioId=&ano=&mes= | view `vw_relatorio_mensal` |
-| GET | /api/saude-financeira?usuarioId=&ano=&mes= | view `vw_saude_financeira` |
+- Cadastro: `POST /api/usuarios` (público).
+- Login: `POST /api/auth/login` (público). Retorna `token`, `tipo: Bearer` e `usuario`.
+- Todas as demais rotas exigem `Authorization: Bearer <token>`.
+- O token identifica o usuário. O backend rejeita `usuarioId` diferente do usuário autenticado.
+- Rotas de busca, edição e exclusão por ID também verificam a propriedade do registro.
+- JWT é stateless; não há sessão de servidor.
 
-## Regras e tratamento de erros
+Exemplo de login:
 
-**Transações**
-- O `tipo` (RECEITA ou DESPESA) é obrigatório e fica na própria transação. O `valor` deve ser > 0
-  (o banco não tem CHECK; a validação é feita na API).
-- Toda despesa precisa de categoria: ou o `categoriaId` é informado, ou o sistema sugere uma pelo `estabelecimento`.
-  Sem nenhuma das duas, a API responde 400. Receita pode ficar sem categoria.
-- O `tipo` da transação deve combinar com o da categoria (400 caso contrário).
-- **Sugestão de categoria:** ignora maiúsculas e acentos, e vale a palavra-chave mais longa contida no nome.
-  As palavras ficam na tabela `estabelecimento_categoria` (sem acento).
-- **Exclusão lógica:** o `DELETE` grava `excluida_em`. A transação some das listagens, do `GET /{id}` (404) e das views,
-  mas continua no banco, preservando o histórico.
-- **Importação:** processa o lote inteiro em uma transação (tudo ou nada).
+```http
+POST /api/auth/login
+Content-Type: application/json
 
-**Orçamentos**
-- Só para categorias de DESPESA; um por (usuário, categoria, ano, mês).
-- `saldoRestante` = limite − gasto (negativo quando estourou).
-- Faixas de `status`, comparando valores reais: até 70% = `NORMAL`; acima de 70% e abaixo de 90% = `ATENCAO`;
-  de 90% até 100% = `RISCO`; acima de 100% = `ESTOURADO`.
+{"email":"usuario@exemplo.com","senha":"senha"}
+```
 
-**Alertas automáticos** (regra fixa, sem IA)
-- Ao criar ou editar uma despesa com categoria, o sistema confere o orçamento da categoria no mês.
-  Ao entrar em `ATENCAO`, `RISCO` ou `ESTOURADO`, cria um alerta `ORCAMENTO` com o percentual e o valor restante
-  ou excedido.
-- Cada faixa gera um único alerta por orçamento (campo `referencia`, ex.: `ORCAMENTO:1:RISCO`).
-- Os alertas só nascem pela API: dados inseridos direto no SQL não disparam alertas, e apagar uma transação
-  não reavalia o orçamento.
+Use o token retornado no cabeçalho das próximas chamadas:
 
-**Erros:** viram JSON padronizado: 400 (validação, formato ou regra de negócio), 401 (login), 404 (não encontrado),
-409 (duplicado/em uso), 500 (inesperado). O campo `campos` indica qual campo falhou.
+```http
+Authorization: Bearer eyJ...
+```
 
-`taxaPoupanca` vem `null` em mês sem receita (faixa `SEM_RECEITA`).
+## Recorrência
 
-## Mudanças que quebram versões anteriores
+O campo `recorrente` indica se a transação é recorrente. `periodicidadeRecorrencia` aceita `SEMANAL`, `MENSAL` ou `ANUAL`. Para transações não recorrentes, o campo deve ser nulo.
 
-- `POST` e `PUT` de `/api/transacoes` agora exigem o campo `tipo`.
-- As respostas de transação, categoria e utilização de orçamento têm campos novos, e `categoriaId` e
-  `categoriaNome` podem vir vazios em receitas.
-- O banco precisa ser recriado com o `database/financas_lite.sql` novo.
+## Segurança e dados
 
-## O que ainda NÃO existe
+- Senhas são armazenadas com BCrypt.
+- O segredo JWT é carregado exclusivamente do ambiente.
+- Hibernate usa `ddl-auto=none`; o backend não altera o schema automaticamente.
+- Os endpoints financeiros validam o usuário autenticado; IDs enviados no corpo ou query string não concedem acesso a contas de terceiros.
+- O cadastro e o login são as únicas rotas de negócio públicas. Swagger permanece público por conveniência; restrinja-o em produção se não for necessário.
 
-- Autenticação por token (JWT) e checagem de dono dos dados — o login só confere a senha.
-- Paginação nas listagens e testes automatizados.
-- Integração bancária real (a importação atual é um lote enviado por JSON).
-- Relatório de distribuição de gastos (valor e percentual por categoria, ranking), comparativo mês a mês,
-  economia acumulada, comprometimento da renda e gastos por estabelecimento.
-- Histórico de relatórios mensais (a tabela `relatorio_mensal` existe, mas nenhum código a usa).
-- Metas: valor necessário por mês e tempo estimado de conclusão.
-- Mapeamento salarial (receitas recorrentes e variáveis, regra 50/30/20) e recomendação de investimentos.
-- Score de saúde financeira de 0 a 100 (hoje a saúde financeira usa só a taxa de poupança) e insights
-  (aumento incomum de gastos, queda de renda, reserva insuficiente).
-- Integração com IA (classificação de transações, texto dos alertas, recomendações).
+## Testes e qualidade
+
+Execute:
+
+```powershell
+mvn test
+```
+
+A integração com banco real e os cenários de autorização entre dois usuários devem ser testados no ambiente configurado antes do deploy.

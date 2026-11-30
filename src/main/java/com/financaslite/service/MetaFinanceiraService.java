@@ -54,8 +54,10 @@ public class MetaFinanceiraService {
     // ------------------------------------------------------------------
 
     private MetaFinanceira obter(Integer id) {
-        return repository.findById(id)
+        MetaFinanceira meta = repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Meta", id));
+        usuarioService.obter(meta.getUsuario().getId());
+        return meta;
     }
 
     private void preencher(MetaFinanceira m, MetaRequest req) {

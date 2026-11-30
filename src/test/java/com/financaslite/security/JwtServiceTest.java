@@ -35,8 +35,9 @@ class JwtServiceTest {
 
         JwtService service = criarService();
         String token = service.gerarToken(usuario);
-        String alterado = token.substring(0, token.length() - 1)
-            + (token.endsWith("a") ? "b" : "a");
+        String[] partes = token.split("\\.");
+        partes[2] = (partes[2].startsWith("A") ? "B" : "A") + partes[2].substring(1);
+        String alterado = String.join(".", partes);
 
         assertThrows(RuntimeException.class, () -> service.extrairUsuarioId(alterado));
     }

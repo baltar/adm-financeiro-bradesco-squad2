@@ -17,7 +17,8 @@ public record TransacaoResponse(
     String descricao,
     LocalDate dataTransacao,
     String estabelecimento,
-    boolean recorrente
+    boolean recorrente,
+    com.financaslite.model.PeriodicidadeRecorrencia periodicidadeRecorrencia
 ) {
     public static TransacaoResponse from(Transacao t) {
         Categoria c = t.getCategoria();   // pode ser null (receita sem categoria)

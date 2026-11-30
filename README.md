@@ -1,68 +1,107 @@
-# Finanças Lite — API (Java + Spring Boot)
+# Saldo Mais — API
 
-Sistema de Gestão Financeira Pessoal (Squad 2 — TakeOff). API REST em Spring Boot sobre o banco `financas_lite`
-(6 tabelas + 3 views, MySQL/MariaDB).
+API REST do sistema de gestão financeira pessoal, construída com Java 17, Spring Boot 3.3.5, Spring Data JPA e MySQL/MariaDB.
 
-## Como rodar no IntelliJ
+## Requisitos
 
-1. **Banco**: ligue o MySQL/MariaDB (XAMPP) e rode o script `database/financas_lite.sql` no DBeaver
-   (use **Alt+X** para executar o script inteiro).
-2. **Abrir o projeto**: `File > Open` e escolha a pasta `financas-lite` (onde está o `pom.xml`).
-   Aguarde o IntelliJ importar o Maven. JDK 17 ou superior.
-3. **Senha do banco**: em `src/main/resources/application.properties` o padrão é usuário `root` e senha vazia (XAMPP).
-   Se for diferente, defina as variáveis de ambiente `DB_USER` / `DB_PASSWORD`
-   (`Run > Edit Configurations > Environment variables`). Para o banco na nuvem, defina também `DB_URL`
-   (ex.: `jdbc:mysql://HOST:3306/financas_lite`).
-4. **Rodar**: abra `FinancasLiteApplication` e clique em Run. A API sobe em `http://localhost:8080`.
-5. **Testar**: Swagger em `http://localhost:8080/swagger-ui.html` ou o arquivo `api-tests.http` (cliente HTTP do IntelliJ).
+- Java 17+
+- Maven 3.8+
+- MySQL 8+ ou MariaDB compatível
+- Banco `financas_lite` já criado com o schema do projeto
 
-## Estrutura
+**Atenção:** não execute `database/financas_lite.sql` sobre um banco com dados existentes. Esse arquivo recria o banco. Para atualizar uma instalação existente, use somente as migrações incrementais em `database/migrations`.
 
+## Configuração
+
+Configure as variáveis de ambiente:
+
+| Variável | Obrigatória | Descrição |
+|---|---:|---|
+| `DB_URL` | Sim em produção | JDBC URL do MySQL |
+| `DB_USER` | Sim em produção | Usuário do banco |
+| `DB_PASSWORD` | Sim em produção | Senha do banco |
+| `JWT_SECRET` | Sim | Chave Base64 aleatória com pelo menos 32 bytes |
+| `JWT_EXPIRATION_MS` | Não | Validade do token em milissegundos (padrão: 86400000) |
+| `CORS_ALLOWED_ORIGINS` | Não | Origens separadas por vírgula (padrão: localhost:5173 e localhost:3000) |
+
+Gere um segredo JWT no PowerShell:
+
+```powershell
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 ```
-src/main/java/com/financaslite/
-  config/       CORS e BCrypt
-  model/        entidades JPA (1 por tabela) + enums
-  repository/   Spring Data JPA
-  service/      regras de negócio (RelatorioService lê as 3 views via JdbcTemplate)
-  controller/   endpoints REST
-  dto/          requests (com validação) e responses
-  exception/    tratamento centralizado de erros (GlobalExceptionHandler)
-database/       script SQL do banco
+
+Configure o resultado como `JWT_SECRET` no ambiente do backend. Não publique esse segredo no Git, no frontend ou em arquivos versionados.
+
+Exemplo local (PowerShell):
+
+```powershell
+$env:DB_URL="jdbc:mysql://localhost:3306/financas_lite?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Fortaleza"
+$env:DB_USER="root"
+$env:DB_PASSWORD=""
+$env:JWT_SECRET="<segredo-base64-gerado>"
+$env:CORS_ALLOWED_ORIGINS="http://localhost:5173,http://localhost:3000"
 ```
 
-## Endpoints
+## Migração do banco
 
-| Método | Endpoint | O que faz |
-|---|---|---|
-| POST | /api/usuarios | cria usuário (senha vira hash BCrypt) |
-| GET | /api/usuarios/{id} | busca usuário |
-| POST | /api/auth/login | confere e-mail/senha (ainda sem token JWT) |
-| GET / POST | /api/categorias | lista / cria categoria |
-| GET | /api/transacoes?usuarioId=&categoriaId=&dataInicio=&dataFim= | lista com filtros opcionais |
-| GET / PUT / DELETE | /api/transacoes/{id} | busca / edita / exclui |
-| POST | /api/transacoes | lança transação |
-| GET | /api/orcamentos?usuarioId=&ano=&mes= | lista orçamentos |
-| GET | /api/orcamentos/utilizacao?usuarioId=&ano=&mes= | gasto x limite (view `vw_orcamento_utilizado`) |
-| POST / GET / PUT / DELETE | /api/orcamentos[/{id}] | CRUD de orçamento |
-| GET | /api/metas?usuarioId= | lista metas |
-| POST / GET / PUT / DELETE | /api/metas[/{id}] | CRUD de meta (PUT também registra progresso) |
-| GET | /api/alertas?usuarioId=&lido= | lista alertas |
-| POST | /api/alertas | cria alerta manual |
-| PUT | /api/alertas/{id}/lido | marca como lido |
-| GET | /api/relatorios/mensal?usuarioId=&ano=&mes= | view `vw_relatorio_mensal` |
-| GET | /api/saude-financeira?usuarioId=&ano=&mes= | view `vw_saude_financeira` |
+Antes de usar o campo de periodicidade e o grupo `BEM`, execute uma única vez:
 
-## Regras e tratamento de erros
+```sql
+SOURCE database/migrations/V2__recorrencia_e_grupo_bem.sql;
+```
 
-- Valor da transação deve ser > 0 (o banco não tem CHECK; a validação é feita na API).
-- Orçamento só para categorias de DESPESA; um por (usuário, categoria, ano, mês).
-- Alerta automático (regra fixa, sem IA): ao lançar uma despesa, se o orçamento da categoria chegar a 80% ou passar de 100%,
-  cria um alerta `ORCAMENTO` (uma vez por limiar).
-- Erros viram JSON padronizado: 400 (validação/formato), 401 (login), 404 (não encontrado), 409 (duplicado/em uso), 500 (inesperado).
-- `taxaPoupanca` vem `null` em mês sem receita (faixa `SEM_RECEITA`).
+A migração adiciona a coluna `transacao.periodicidade_recorrencia` e inclui `BEM` no enum da coluna `categoria.grupo`. Não apaga registros.
 
-## O que ainda NÃO existe
+## Executar
 
-- Autenticação por token (JWT) — o login só confere a senha.
-- Integração com IA (classificação de transações, texto dos alertas, recomendações) — o schema atual não tem campos para isso.
-- Testes automatizados.
+```powershell
+mvn spring-boot:run
+```
+
+A API inicia em `http://localhost:8080`. Swagger: `http://localhost:8080/swagger-ui.html`.
+
+## Autenticação
+
+- Cadastro: `POST /api/usuarios` (público).
+- Login: `POST /api/auth/login` (público). Retorna `token`, `tipo: Bearer` e `usuario`.
+- Todas as demais rotas exigem `Authorization: Bearer <token>`.
+- O token identifica o usuário. O backend rejeita `usuarioId` diferente do usuário autenticado.
+- Rotas de busca, edição e exclusão por ID também verificam a propriedade do registro.
+- JWT é stateless; não há sessão de servidor.
+
+Exemplo de login:
+
+```http
+POST /api/auth/login
+Content-Type: application/json
+
+{"email":"usuario@exemplo.com","senha":"senha"}
+```
+
+Use o token retornado no cabeçalho das próximas chamadas:
+
+```http
+Authorization: Bearer eyJ...
+```
+
+## Recorrência
+
+O campo `recorrente` indica se a transação é recorrente. `periodicidadeRecorrencia` aceita `SEMANAL`, `MENSAL` ou `ANUAL`. Para transações não recorrentes, o campo deve ser nulo.
+
+## Segurança e dados
+
+- Senhas são armazenadas com BCrypt.
+- O segredo JWT é carregado exclusivamente do ambiente.
+- Hibernate usa `ddl-auto=none`; o backend não altera o schema automaticamente.
+- Os endpoints financeiros validam o usuário autenticado; IDs enviados no corpo ou query string não concedem acesso a contas de terceiros.
+- O cadastro e o login são as únicas rotas de negócio públicas. Swagger permanece público por conveniência; restrinja-o em produção se não for necessário.
+
+## Testes e qualidade
+
+Execute:
+
+```powershell
+mvn test
+```
+
+A integração com banco real e os cenários de autorização entre dois usuários devem ser testados no ambiente configurado antes do deploy.

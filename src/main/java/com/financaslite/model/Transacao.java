@@ -43,6 +43,10 @@ public class Transacao {
     @Column(nullable = false)
     private boolean recorrente = false;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "periodicidade_recorrencia")
+    private PeriodicidadeRecorrencia periodicidadeRecorrencia;
+
     /** Exclusão lógica (RN005): preenchido = transação apagada, mas preservada no histórico. */
     @Column(name = "excluida_em")
     private LocalDateTime excluidaEm;
@@ -73,6 +77,11 @@ public class Transacao {
 
     public boolean isRecorrente() { return recorrente; }
     public void setRecorrente(boolean recorrente) { this.recorrente = recorrente; }
+
+    public PeriodicidadeRecorrencia getPeriodicidadeRecorrencia() { return periodicidadeRecorrencia; }
+    public void setPeriodicidadeRecorrencia(PeriodicidadeRecorrencia periodicidadeRecorrencia) {
+        this.periodicidadeRecorrencia = periodicidadeRecorrencia;
+    }
 
     public LocalDateTime getExcluidaEm() { return excluidaEm; }
     public void setExcluidaEm(LocalDateTime excluidaEm) { this.excluidaEm = excluidaEm; }

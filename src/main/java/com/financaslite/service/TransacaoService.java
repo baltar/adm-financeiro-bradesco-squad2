@@ -120,6 +120,8 @@ public class TransacaoService {
         t.setDataTransacao(req.dataTransacao());
         t.setEstabelecimento(estabelecimento);
         t.setRecorrente(Boolean.TRUE.equals(req.recorrente()));
+        t.setPeriodicidadeRecorrencia(Boolean.TRUE.equals(req.recorrente())
+            ? req.periodicidadeRecorrencia() : null);
     }
 
     /** Despesa nova/alterada pode mudar a faixa do orçamento da categoria naquele mês. */

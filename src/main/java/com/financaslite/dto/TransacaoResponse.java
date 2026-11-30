@@ -32,6 +32,7 @@ public record TransacaoResponse(
             t.getDescricao(),
             t.getDataTransacao(),
             t.getEstabelecimento(),
-            t.isRecorrente());
+            t.isRecorrente(),
+            t.getPeriodicidadeRecorrencia());
     }
 }

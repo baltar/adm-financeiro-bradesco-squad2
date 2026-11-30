@@ -1,4 +1,7 @@
 package com.financaslite.dto;
 
-public record LoginResponse(UsuarioResponse usuario) {
+public record LoginResponse(String token, String tipo, UsuarioResponse usuario) {
+    public LoginResponse(String token, UsuarioResponse usuario) {
+        this(token, "Bearer", usuario);
+    }
 }

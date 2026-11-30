@@ -72,8 +72,10 @@ public class OrcamentoService {
     // ------------------------------------------------------------------
 
     private Orcamento obter(Integer id) {
-        return repository.findById(id)
+        Orcamento orcamento = repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Orçamento", id));
+        usuarioService.obter(orcamento.getUsuario().getId());
+        return orcamento;
     }
 
     private void preencher(Orcamento o, OrcamentoRequest req) {

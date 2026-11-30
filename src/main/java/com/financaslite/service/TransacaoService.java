@@ -87,8 +87,10 @@ public class TransacaoService {
     // ------------------------------------------------------------------
 
     private Transacao obter(Integer id) {
-        return repository.findByIdAndExcluidaEmIsNull(id)
+        Transacao transacao = repository.findByIdAndExcluidaEmIsNull(id)
             .orElseThrow(() -> new RecursoNaoEncontradoException("Transação", id));
+        usuarioService.obter(transacao.getUsuario().getId());
+        return transacao;
     }
 
     private void preencher(Transacao t, TransacaoRequest req) {
